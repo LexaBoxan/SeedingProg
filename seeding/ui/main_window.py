@@ -2,9 +2,9 @@
 
 import logging
 import os
+from pathlib import Path
 
 import cv2
-import fitz
 import numpy as np
 from PyQt5.QtCore import QPoint, Qt, QThread, pyqtSignal, QRectF
 from PyQt5.QtGui import QIcon, QImage, QPixmap, QTransform
@@ -25,20 +25,13 @@ from PyQt5.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from ultralytics import YOLO
-
-from seeding.config import ROTATE_K, DEFAULT_CLASSIFY_WEIGHTS_PATH
-from seeding.models.data_models import AllClassImage, ObjectImage, OriginalImage
-from seeding.utils import simple_nms, rotate_bbox
+from seeding.application.services.pipeline import SeedlingPipeline
+from seeding.config import ROTATE_K
+from seeding.domain import ObjectImage, OriginalImage
 from .tree_widget import LayerTreeWidget
 from .bbox_item import BBoxItem
 
 logger = logging.getLogger(__name__)
-
-# Ожидаемые классы для модели классификации
-# Используем список без привязки к индексам, чтобы лишь проверять состав классов
-EXPECTED_CLASSIFY_NAMES = ["flower", "root", "stem"]
-
 
 class DraggableScrollArea(QScrollArea):
     """
@@ -87,21 +80,21 @@ class DetectionWorker(QThread):
 
     result_ready = pyqtSignal(int, object)
 
-    def __init__(self, index: int, image: np.ndarray, model: YOLO | None = None, weights_path: str | None = None):
+    def __init__(self, index: int, pipeline: SeedlingPipeline, storage: OriginalImage):
         super().__init__()
         self.index = index
-        self.image = image
-        self.model = model
-        self.weights_path = weights_path
+        self.pipeline = pipeline
+        self.storage = storage
 
     def run(self) -> None:  # pragma: no cover - поток
-        model = self.model
-        if model is None and self.weights_path:
-            model = YOLO(self.weights_path)
-        if model is None:
-            return
-        results = model(self.image)
-        self.result_ready.emit(self.index, results)
+        self.pipeline.detect_seedlings(self.storage, index=self.index)
+        objects: list[ObjectImage] = []
+        if (
+            self.storage.class_object_image
+            and len(self.storage.class_object_image) > self.index
+        ):
+            objects = self.storage.class_object_image[self.index]
+        self.result_ready.emit(self.index, objects)
 
 
 class ImageEditor(QMainWindow):
@@ -123,8 +116,7 @@ class ImageEditor(QMainWindow):
         self.zoom_factor = 1.0
         self.image_storage = OriginalImage()
         self.weights_path = weights_path
-        self.model = YOLO(weights_path)
-        self.classify_model = None
+        self.pipeline = SeedlingPipeline(detector_weights=Path(weights_path))
 
         self.init_ui()
 
@@ -313,77 +305,37 @@ class ImageEditor(QMainWindow):
             "Images (*.png *.jpg *.jpeg *.bmp);;PDF Files (*.pdf);;All Files (*)",
         )
         if file_name:
-            self.image_storage.file_path = file_name
-            self.image_storage.images.clear()
+            try:
+                self.image_storage = self.pipeline.load_source(file_name)
+            except FileNotFoundError:
+                logger.error("Ошибка при загрузке изображения: %s", file_name)
+                return
+            except Exception as exc:  # pragma: no cover - логирование
+                logger.error("Не удалось открыть источник %s: %s", file_name, exc)
+                return
+
             self.tree_widget.clear()
+            if not self.image_storage.images:
+                return
 
-            if file_name.lower().endswith(".pdf"):
-                self.load_pdf(file_name)
-            else:
-                image = self.load_image(file_name)
-                if image is not None:
-                    self.image_storage.images.append(image)
-                    self.display_image(image)
-                    self._active_image_index = 0
-                    self.tree_widget.add_root_item(
-                        "Оригинал", "Исходное изображение", 0, "original", image
-                    )
+            first_image = self.image_storage.images[0]
+            if isinstance(first_image, np.ndarray):
+                self.display_image(first_image)
+            self._active_image_index = 0
 
-            # Обязательно инициализируем пустые списки для найденных объектов
-            self.image_storage.class_object_image = [
-                [] for _ in range(len(self.image_storage.images))
-            ]
+            is_pdf = file_name.lower().endswith(".pdf")
+            for idx, image in enumerate(self.image_storage.images):
+                if is_pdf:
+                    name = f"Стр. {idx + 1}"
+                    description = "Страница PDF"
+                    image_type = "pdf"
+                else:
+                    name = "Оригинал" if idx == 0 else f"Изображение {idx + 1}"
+                    description = "Исходное изображение"
+                    image_type = "original"
+                self.tree_widget.add_root_item(name, description, idx, image_type, image)
 
         self._update_action_states()
-
-    def load_image(self, file_name: str) -> np.ndarray | None:
-        """Загружает изображение с диска."""
-        try:
-            image = cv2.imread(file_name)
-            return image
-        except Exception as e:
-            logger.error("Ошибка при загрузке изображения: %s", e)
-            return None
-
-    def load_pdf(self, pdf_path: str) -> None:
-        """Загружает все страницы PDF как изображения."""
-        try:
-            doc = fitz.open(pdf_path)
-            self.progress_bar.setVisible(True)
-            self.progress_bar.setRange(0, doc.page_count)
-            self.progress_bar.setValue(0)
-            for page_num in range(doc.page_count):
-                page = doc.load_page(page_num)
-                mat = fitz.Matrix(4, 4)  # 2x масштаб
-                pix = page.get_pixmap(matrix=mat)
-                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
-                    pix.height, pix.width, pix.n
-                )
-                if pix.n == 4:
-                    img = img[:, :, :3].copy()
-                img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
-                self.image_storage.images.append(img)
-                # Для первой страницы — показать в QLabel
-                if page_num == 0:
-                    self.display_image(img)
-                # Добавить в дерево
-                self.tree_widget.add_root_item(
-                    f"Стр. {page_num + 1}", "Страница PDF", page_num, "pdf", img
-                )
-                self.progress_bar.setValue(page_num + 1)
-            doc.close()
-
-            # Инициализация class_object_image для всех страниц
-            self.image_storage.class_object_image = [
-                [] for _ in range(len(self.image_storage.images))
-            ]
-
-            self.progress_bar.setVisible(False)
-            self.progress_bar.setRange(0, 1)
-            self.progress_bar.setValue(0)
-
-        except Exception as e:
-            logger.error("Ошибка при загрузке PDF: %s", e)
 
     def display_image(self, image: np.ndarray) -> None:
         """Отображает переданное изображение в центральной области."""
@@ -512,86 +464,19 @@ class ImageEditor(QMainWindow):
         self.progress_bar.setValue(0)
         self.progress_bar.setVisible(False)
 
-    def _on_detection_result(self, index: int, results) -> None:
+    def _on_detection_result(self, index: int, objects) -> None:
         """Обрабатывает результаты детекции и обновляет дерево."""
-        image = self.image_storage.images[index]
         try:
-            boxes: list[list[int]] = []
-            scores: list[float] = []
-            class_boxes_data: list[dict] = []
-            for box in results[0].boxes:
-                class_id = int(box.cls)
-                class_name = results[0].names[class_id]
-                if class_name == "Seeding":
-                    score = float(box.conf)
-                    x_center, y_center, width, height = box.xywh[0].cpu().numpy()
-                    x1 = int(x_center - width / 2)
-                    y1 = int(y_center - height / 2)
-                    x2 = int(x_center + width / 2)
-                    y2 = int(y_center + height / 2)
-
-                    h, w = image.shape[:2]
-                    x1, x2 = max(0, x1), min(x2, w)
-                    y1, y2 = max(0, y1), min(y2, h)
-                    if x2 <= x1 or y2 <= y1:
-                        logger.debug(
-                            "find_seedlings: пропускаем некорректный bbox %s",
-                            (x1, y1, x2, y2),
-                        )
-                        continue
-
-                    boxes.append([x1, y1, x2, y2])
-                    scores.append(score)
-                    class_boxes_data.append(
-                        {
-                            "class_name": class_name,
-                            "score": score,
-                            "coords": (x1, y1, x2, y2),
-                        }
-                    )
-
-            logger.info(
-                "find_seedlings: найдено %s боксов, запускаем NMS", len(boxes)
-            )
-            indices = simple_nms(boxes, scores, iou_threshold=0.4)
-            logger.info(
-                "find_seedlings: после NMS осталось %s боксов", len(indices)
-            )
-
-            self.image_storage.class_object_image[index] = []
-            parent_item = self.tree_widget.topLevelItem(index)
-            if parent_item is not None:
-                for i in reversed(range(parent_item.childCount())):
-                    parent_item.takeChild(i)
-            for i_out, i in enumerate(indices):
-                data = class_boxes_data[i]
-                x1, y1, x2, y2 = data["coords"]
-                crop = image[y1:y2, x1:x2].copy()
-                rotation_k = 0
-                if crop.shape[1] > crop.shape[0]:
-                    crop = np.rot90(crop, k=ROTATE_K)
-                    rotation_k = ROTATE_K
-                obj = ObjectImage(
-                    class_name=data["class_name"],
-                    confidence=data["score"],
-                    image=[crop],
-                    bbox=(x1, y1, x2, y2),
-                    rotation_k=rotation_k,
-                )
-                self.image_storage.class_object_image[index].append(obj)
-                self.tree_widget.add_child_item(
-                    parent_item,
-                    f"Seeding{i_out + 1}",
-                    f"Уверенность: {data['score']:.2f}",
-                    index,
-                    i_out,
-                    "seeding",
-                    crop,
-                )
+            if (
+                not self.image_storage.class_object_image
+                or index >= len(self.image_storage.class_object_image)
+            ):
+                return
+            self._populate_tree_for_index(index)
             self.display_image_with_boxes(index)
             logger.info("find_seedlings: завершено")
         except Exception as e:  # pragma: no cover - логирование
-            logger.error("Ошибка во время NMS или обработки результатов: %s", e)
+            logger.error("Ошибка во время обработки результатов: %s", e)
 
     def find_seedlings(self) -> None:
         """Запускает модель YOLOv8 для поиска сеянцев на текущем изображении.
@@ -622,9 +507,8 @@ class ImageEditor(QMainWindow):
 
         self.worker = DetectionWorker(
             index=current_index,
-            image=image,
-            model=self.model,
-            weights_path=self.weights_path,
+            pipeline=self.pipeline,
+            storage=self.image_storage,
         )
         self.worker.started.connect(self._on_detection_start)
         self.worker.result_ready.connect(self._on_detection_result)
@@ -649,22 +533,18 @@ class ImageEditor(QMainWindow):
             logger.warning("find_all_seedlings: Нет изображений")
             return
 
-        if self.image_storage.class_object_image is None:
-            self.image_storage.class_object_image = [
-                [] for _ in range(len(self.image_storage.images))
-            ]
-
         total = len(self.image_storage.images)
         self.progress_bar.setVisible(True)
         self.progress_bar.setRange(0, total)
         self.progress_bar.setValue(0)
 
-        for idx, image in enumerate(self.image_storage.images):
+        for idx, _image in enumerate(self.image_storage.images):
             self._active_image_index = idx
             self.progress_bar.setValue(idx)
 
-            results = self.model(image)
-            self._on_detection_result(idx, results)
+            self.pipeline.detect_seedlings(self.image_storage, index=idx)
+            self._populate_tree_for_index(idx)
+            self.display_image_with_boxes(idx)
 
             self.progress_bar.setValue(idx + 1)
 
@@ -672,6 +552,41 @@ class ImageEditor(QMainWindow):
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(0)
         logger.info("find_all_seedlings: завершено")
+
+    def _populate_tree_for_index(self, idx: int) -> None:
+        parent_item = self.tree_widget.topLevelItem(idx)
+        if parent_item is None:
+            return
+        for i in reversed(range(parent_item.childCount())):
+            parent_item.takeChild(i)
+
+        if (
+            not self.image_storage.class_object_image
+            or idx >= len(self.image_storage.class_object_image)
+        ):
+            return
+
+        for obj_idx, obj in enumerate(self.image_storage.class_object_image[idx]):
+            crop = obj.image[0] if obj.image else None
+            seeding_item = self.tree_widget.add_child_item(
+                parent_item,
+                f"Seeding{obj_idx + 1}",
+                f"Уверенность: {obj.confidence:.2f}",
+                idx,
+                obj_idx,
+                "seeding",
+                crop,
+            )
+            if obj.image_all_class:
+                for cls_idx, cls_obj in enumerate(obj.image_all_class):
+                    self.tree_widget.add_class_item(
+                        seeding_item,
+                        cls_obj.class_name,
+                        f"Уверенность: {cls_obj.confidence:.2f}",
+                        idx,
+                        obj_idx,
+                        cls_idx,
+                    )
 
     def display_image_with_boxes(self, idx: int) -> None:
         """Отображает изображение с нанесёнными рамками объектов."""
@@ -743,40 +658,9 @@ class ImageEditor(QMainWindow):
         """Пересохраняет crop-изображения после изменения рамок."""
         if not self.image_storage.images or not self.image_storage.class_object_image:
             return
-        for img_idx, objects in enumerate(self.image_storage.class_object_image):
-            if img_idx >= len(self.image_storage.images):
-                continue
-            base_img = self.image_storage.images[img_idx]
-            for obj in objects:
-                if obj.bbox:
-                    x1, y1, x2, y2 = obj.bbox
-                    crop = base_img[y1:y2, x1:x2].copy()
-                    if getattr(obj, "rotation_k", 0):
-                        crop = np.rot90(crop, k=obj.rotation_k)
-                    obj.image = [crop]
-                if obj.image_all_class:
-                    k = getattr(obj, "rotation_k", 0) % 4
-                    h_rot, w_rot = obj.image[0].shape[:2] if obj.image else (0, 0)
-                    for cls in obj.image_all_class:
-                        if cls.bbox:
-                            lx1, ly1, lx2, ly2 = cls.bbox
-                            if k and h_rot and w_rot:
-                                ux1, uy1, ux2, uy2 = rotate_bbox(
-                                    lx1, ly1, lx2, ly2, w_rot, h_rot, (-k) % 4
-                                )
-                            else:
-                                ux1, uy1, ux2, uy2 = lx1, ly1, lx2, ly2
-                            if obj.bbox:
-                                gx1 = obj.bbox[0] + ux1
-                                gy1 = obj.bbox[1] + uy1
-                                gx2 = obj.bbox[0] + ux2
-                                gy2 = obj.bbox[1] + uy2
-                            else:
-                                gx1, gy1, gx2, gy2 = ux1, uy1, ux2, uy2
-                            part = base_img[gy1:gy2, gx1:gx2].copy()
-                            if k:
-                                part = np.rot90(part, k=k)
-                            cls.image = part
+        self.pipeline.refresh_crops(self.image_storage)
+        for idx in range(len(self.image_storage.class_object_image)):
+            self._populate_tree_for_index(idx)
         logger.info("save_changes: обновлённые координаты сохранены")
 
     def classify(self) -> None:
@@ -787,90 +671,13 @@ class ImageEditor(QMainWindow):
             logger.warning("classify: Нет объектов для классификации")
             return
 
-        if self.classify_model is None:
-            try:
-                self.classify_model = YOLO(str(DEFAULT_CLASSIFY_WEIGHTS_PATH))
-                model_names = self.classify_model.names
-                loaded_names = (
-                    list(model_names.values())
-                    if isinstance(model_names, dict)
-                    else list(model_names)
-                )
-                if set(loaded_names) != set(EXPECTED_CLASSIFY_NAMES):  # pragma: no cover - логирование
-                    logger.error(
-                        "classify: unexpected class names %s, expected %s",
-                        loaded_names,
-                        EXPECTED_CLASSIFY_NAMES,
-                    )
-                    self.classify_model = None
-                    return
-            except Exception as e:  # pragma: no cover - логирование
-                logger.error("Не удалось загрузить модель классификации: %s", e)
-                self.classify_model = None
-                return
-
-        for img_idx, objects in enumerate(self.image_storage.class_object_image):
-            page_item = self.tree_widget.topLevelItem(img_idx)
-            for obj_idx, obj in enumerate(objects):
-                if not obj.image:
-                    continue
-                crop = obj.image[0]
-                try:
-                    result = self.classify_model(crop)[0]
-                except Exception as e:  # pragma: no cover - логирование
-                    logger.error("Ошибка классификации: %s", e)
-                    continue
-
-                boxes = result.boxes
-                if boxes is None or len(boxes) == 0:
-                    logger.debug("classify: не найден класс для объекта %s", obj_idx)
-                    continue
-
-                detections = list(
-                    zip(boxes.cls.tolist(), boxes.conf.tolist(), boxes.xyxy.tolist())
-                )
-                detections.sort(key=lambda x: x[1], reverse=True)
-
-                obj.image_all_class = []
-                seeding_item = page_item.child(obj_idx) if page_item is not None else None
-                if seeding_item is not None:
-                    for i in reversed(range(seeding_item.childCount())):
-                        seeding_item.takeChild(i)
-
-                names = self.classify_model.names
-                for cls_idx, (cls_id, conf, coords) in enumerate(detections):
-                    cls_id = int(cls_id)
-                    conf = float(conf)
-                    x1, y1, x2, y2 = map(int, coords)
-                    part_img = crop[y1:y2, x1:x2].copy()
-                    class_name = (
-                        names.get(cls_id, str(cls_id))
-                        if isinstance(names, dict)
-                        else (
-                            names[cls_id] if 0 <= cls_id < len(names) else str(cls_id)
-                        )
-                    )
-
-                    local_bbox = (x1, y1, x2, y2)
-
-                    obj.image_all_class.append(
-                        AllClassImage(
-                            class_name=class_name,
-                            confidence=conf,
-                            image=part_img,
-                            bbox=local_bbox,
-                        )
-                    )
-
-                    if seeding_item is not None:
-                        self.tree_widget.add_class_item(
-                            seeding_item,
-                            class_name,
-                            f"Уверенность: {conf:.2f}",
-                            img_idx,
-                            obj_idx,
-                            cls_idx,
-                        )
+        try:
+            self.pipeline.classify_seedlings(self.image_storage)
+        except ValueError as exc:  # pragma: no cover - логирование
+            logger.error("classify: %s", exc)
+            return
+        for idx in range(len(self.image_storage.class_object_image)):
+            self._populate_tree_for_index(idx)
 
         active_idx = getattr(self, "_active_image_index", 0)
         self.display_image_with_boxes(active_idx)
@@ -886,9 +693,7 @@ class ImageEditor(QMainWindow):
         base_path, _ = os.path.splitext(self.image_storage.file_path)
         output_path = base_path + "_report.pdf"
         try:
-            from ..report import create_pdf_report
-
-            create_pdf_report(self.image_storage, output_path)
+            self.pipeline.export_report(self.image_storage, output_path)
             logger.info("Отчёт сохранён: %s", output_path)
         except Exception as e:
             logger.error("Ошибка при создании отчёта: %s", e)
