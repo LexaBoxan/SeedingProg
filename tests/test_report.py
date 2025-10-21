@@ -1,9 +1,11 @@
-import os
 import numpy as np
-from seeding.models.data_models import OriginalImage, ObjectImage, AllClassImage
-from seeding.report import create_pdf_report, _annotate_image
+import pytest
+
+from seeding.domain import AllClassImage, ObjectImage, OriginalImage
+from seeding.infrastructure.reporting import _annotate_image, create_pdf_report
 
 def test_create_pdf_report(tmp_path):
+    pytest.importorskip("cv2", reason="OpenCV required", exc_type=ImportError)
     img = np.zeros((10, 10, 3), dtype=np.uint8)
     obj = ObjectImage(class_name="Seeding", confidence=0.9, image=[img], bbox=(1, 2, 3, 4))
     data = OriginalImage(file_path=str(tmp_path / "image.png"), images=[img], class_object_image=[[obj]])
@@ -13,6 +15,7 @@ def test_create_pdf_report(tmp_path):
 
 
 def test_annotate_image_with_class_bbox():
+    pytest.importorskip("cv2", reason="OpenCV required", exc_type=ImportError)
     img = np.zeros((10, 10, 3), dtype=np.uint8)
     cls = AllClassImage("part", 0.8, img, bbox=(1, 1, 3, 3))
     obj = ObjectImage(

@@ -1,3 +1,5 @@
-from .data_models import OriginalImage, ObjectImage, AllClassImage
+"""Совместимый слой-адаптер для импорта доменных моделей."""
+
+from seeding.domain import AllClassImage, ObjectImage, OriginalImage
 
 __all__ = ["OriginalImage", "ObjectImage", "AllClassImage"]

@@ -1,4 +1,4 @@
-"""Resizable rectangle item for interactive bounding boxes."""
+"""Изменяемый прямоугольник для интерактивных ограничивающих рамок."""
 
 from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QPen
@@ -6,7 +6,7 @@ from PyQt5.QtWidgets import QGraphicsItem, QGraphicsRectItem, QStyleOptionGraphi
 
 
 class BBoxItem(QGraphicsRectItem):
-    """QGraphicsRectItem with resize handles linked to ObjectImage."""
+    """Прямоугольник QGraphicsRectItem с ручками изменения размера, связанными с ObjectImage."""
 
     HANDLE_SIZE = 8.0
 
@@ -35,7 +35,7 @@ class BBoxItem(QGraphicsRectItem):
     # ------------------------------------------------------------------
     # handle utilities
     def _update_handles(self) -> None:
-        """Recalculate handle rectangles."""
+        """Пересчитывает прямоугольники для ручек изменения размера."""
         r = self.rect()
         s = self.HANDLE_SIZE
         self._handles = {
@@ -46,7 +46,7 @@ class BBoxItem(QGraphicsRectItem):
         }
 
     def setEditable(self, state: bool) -> None:
-        """Enable or disable editing."""
+        """Включает или отключает режим редактирования."""
         self._editable = state
         self.setFlag(QGraphicsItem.ItemIsMovable, state)
         self.update()
@@ -98,7 +98,7 @@ class BBoxItem(QGraphicsRectItem):
 
     # ------------------------------------------------------------------
     def update_bbox(self) -> None:
-        """Update bbox in linked ObjectImage."""
+        """Обновляет координаты ограничивающего прямоугольника в связанном ObjectImage."""
         r = self.rect().normalized()
         ox, oy = self.offset
         self.obj.bbox = (

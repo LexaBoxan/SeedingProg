@@ -1,25 +1,17 @@
-"""Конфигурация приложения."""
+"""Совместимый слой конфигурации, импортирующий значения из инфраструктуры."""
 
-from pathlib import Path
-import os
+from __future__ import annotations
 
-# Путь к весам YOLOv8. Можно задать через переменную окружения YOLO_WEIGHTS_PATH
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-DEFAULT_WEIGHTS_PATH = Path(
-    os.getenv(
-        "YOLO_WEIGHTS_PATH",
-        str(PROJECT_ROOT / "models" /  "bestCrop.pt")
-    )
+from .infrastructure.config import (
+    DEFAULT_CLASSIFY_WEIGHTS_PATH,
+    DEFAULT_WEIGHTS_PATH,
+    PROJECT_ROOT,
+    ROTATE_K,
 )
 
-# Путь к весам модели классификации. Можно задать переменной YOLO_CLASSIFY_WEIGHTS_PATH
-DEFAULT_CLASSIFY_WEIGHTS_PATH = Path(
-    os.getenv(
-        "YOLO_CLASSIFY_WEIGHTS_PATH",
-        str(PROJECT_ROOT / "models" / "bestKlass.pt"),
-    )
-)
-
-# Параметр поворота на 90 градусов: значение k для np.rot90
-ROTATE_K = 1
+__all__ = [
+    "DEFAULT_CLASSIFY_WEIGHTS_PATH",
+    "DEFAULT_WEIGHTS_PATH",
+    "PROJECT_ROOT",
+    "ROTATE_K",
+]
