@@ -1,4 +1,4 @@
-"""Compatibility wrapper around :mod:`seeding.application.vision`."""
+"""Совместимый враппер вокруг :mod:`seeding.application.vision`."""
 
 from __future__ import annotations
 

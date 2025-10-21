@@ -1,4 +1,4 @@
-"""Domain models describing seedling detection outputs."""
+"""Доменные модели, описывающие результаты детекции сеянцев."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ ImageLike = Union[np.ndarray, Image.Image]
 
 @dataclass
 class AllClassImage:
-    """Represents a classified sub-part inside a detected seedling."""
+    """Описание классифицированной части обнаруженного сеянца."""
 
     class_name: str
     confidence: float
@@ -23,7 +23,7 @@ class AllClassImage:
 
 @dataclass
 class ObjectImage:
-    """Represents a detected seedling instance."""
+    """Описание обнаруженного экземпляра сеянца."""
 
     class_name: str
     confidence: float
@@ -35,7 +35,7 @@ class ObjectImage:
 
 @dataclass
 class OriginalImage:
-    """Container for the original document and associated detections."""
+    """Хранилище исходного документа и связанных детекций."""
 
     file_path: str = ""
     images: List[ImageLike] = field(default_factory=list)

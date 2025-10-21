@@ -1,4 +1,4 @@
-"""PDF reporting utilities for seedling detections."""
+"""Утилиты формирования PDF-отчётов по детекциям сеянцев."""
 
 from __future__ import annotations
 

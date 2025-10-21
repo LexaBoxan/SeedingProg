@@ -1,4 +1,4 @@
-"""Image loading utilities."""
+"""Функции для загрузки изображений."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ except ImportError:  # pragma: no cover
 
 
 def read_image(path: str) -> np.ndarray | None:
-    """Read an image from disk using OpenCV."""
+    """Считывает изображение с диска при помощи OpenCV."""
 
     if cv2 is None:
-        raise RuntimeError("OpenCV is required to read images")
+        raise RuntimeError("Для чтения изображений требуется OpenCV")
     return cv2.imread(path)

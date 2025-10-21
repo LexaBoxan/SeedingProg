@@ -1,4 +1,4 @@
-"""Domain layer exports."""
+"""Экспорт объектов доменного слоя."""
 
 from .models import AllClassImage, ObjectImage, OriginalImage
 

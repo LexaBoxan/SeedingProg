@@ -1,4 +1,4 @@
-"""Command for launching the Qt GUI."""
+"""Команда для запуска графического интерфейса Qt."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def run(*, weights_path: str | Path | None = None) -> int:
-    """Run the graphical application."""
+    """Запускает графическое приложение."""
 
     weights = Path(weights_path) if weights_path else DEFAULT_WEIGHTS_PATH
     logger.info("Launching GUI with weights %s", weights)

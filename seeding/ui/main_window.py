@@ -76,7 +76,7 @@ class DraggableScrollArea(QScrollArea):
 
 
 class DetectionWorker(QThread):
-    """Worker для выполнения детекции в отдельном потоке."""
+    """Фоновый поток для выполнения детекции."""
 
     result_ready = pyqtSignal(int, object)
 
@@ -117,6 +117,10 @@ class ImageEditor(QMainWindow):
         self.image_storage = OriginalImage()
         self.weights_path = weights_path
         self.pipeline = SeedlingPipeline(detector_weights=Path(weights_path))
+        try:
+            self.pipeline.ensure_detector_ready()
+        except Exception as exc:  # pragma: no cover - инициализация модели
+            logger.error("Не удалось загрузить модель детекции: %s", exc)
 
         self.init_ui()
 
@@ -403,7 +407,7 @@ class ImageEditor(QMainWindow):
             )
 
     def rotate_image(self) -> None:
-        """Поворачивает выбранное изображение или crop на 90 градусов."""
+        """Поворачивает выбранное изображение или фрагмент на 90 градусов."""
         self._update_action_states()
         selected_item = self.tree_widget.currentItem()
         if selected_item is None:
@@ -454,12 +458,12 @@ class ImageEditor(QMainWindow):
         logger.info("Создание маски — пока не реализовано")
 
     def _on_detection_start(self) -> None:
-        """Показывает прогресс-бар при запуске worker."""
+        """Показывает прогресс-бар при запуске фонового потока."""
         self.progress_bar.setRange(0, 0)
         self.progress_bar.setVisible(True)
 
     def _on_detection_finished(self) -> None:
-        """Скрывает прогресс-бар после завершения worker."""
+        """Скрывает прогресс-бар после завершения фонового потока."""
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(0)
         self.progress_bar.setVisible(False)
@@ -608,7 +612,7 @@ class ImageEditor(QMainWindow):
 
 
     def display_seeding_with_boxes(self, parent_idx: int, seed_idx: int) -> None:
-        """Отображает crop сеянца с его классификационными боксами."""
+        """Отображает фрагмент сеянца с его классификационными рамками."""
         if (
             not self.image_storage.class_object_image
             or parent_idx >= len(self.image_storage.class_object_image)
@@ -655,7 +659,7 @@ class ImageEditor(QMainWindow):
         self.display_image(cls_obj.image)
 
     def save_changes(self) -> None:
-        """Пересохраняет crop-изображения после изменения рамок."""
+        """Пересохраняет фрагменты после изменения рамок."""
         if not self.image_storage.images or not self.image_storage.class_object_image:
             return
         self.pipeline.refresh_crops(self.image_storage)
@@ -664,7 +668,7 @@ class ImageEditor(QMainWindow):
         logger.info("save_changes: обновлённые координаты сохранены")
 
     def classify(self) -> None:
-        """Определяет для каждого сеянца классы: flower, root и stem."""
+        """Определяет для каждого сеянца классы flower (цветок), root (корень) и stem (стебель)."""
         self._update_action_states()
 
         if not self.image_storage.class_object_image:

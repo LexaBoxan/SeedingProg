@@ -1,4 +1,4 @@
-"""Command for generating PDF reports via the pipeline."""
+"""Команда генерации PDF-отчётов через конвейер."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def run(
     weights_path: str | None,
     classify: bool,
 ) -> int:
-    """Run detection (and optionally classification) and export a PDF report."""
+    """Выполняет детекцию (и при необходимости классификацию) и формирует PDF-отчёт."""
 
     weights = Path(weights_path) if weights_path else DEFAULT_WEIGHTS_PATH
     pipeline = SeedlingPipeline(detector_weights=weights)
@@ -27,13 +27,13 @@ def run(
     if classify:
         try:
             pipeline.classify_seedlings(original)
-        except ValueError as exc:  # pragma: no cover - configuration errors
-            logger.warning("Classification skipped: %s", exc)
+        except ValueError as exc:  # pragma: no cover - ошибки конфигурации
+            logger.warning("Классификация пропущена: %s", exc)
     if output_path:
         out_path = Path(output_path)
     else:
         source = Path(input_path)
         out_path = source.with_name(f"{source.stem}_report.pdf")
     pipeline.export_report(original, str(out_path))
-    logger.info("Report saved to %s", out_path)
+    logger.info("Отчёт сохранён в %s", out_path)
     return 0

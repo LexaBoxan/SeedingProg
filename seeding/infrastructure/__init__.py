@@ -1,4 +1,4 @@
-"""Infrastructure layer exports."""
+"""Экспорт объектов инфраструктурного слоя."""
 
 from .config import (
     DEFAULT_CLASSIFY_WEIGHTS_PATH,

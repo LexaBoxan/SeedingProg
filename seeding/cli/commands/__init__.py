@@ -1,4 +1,4 @@
-"""CLI commands for the seeding project."""
+"""Команды CLI для проекта Seeding."""
 
 from . import gui, prepare_dataset, report, train
 

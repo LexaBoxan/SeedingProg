@@ -1,4 +1,4 @@
-"""Compatibility wrapper for PDF report generation."""
+"""Совместимый враппер для генерации PDF-отчётов."""
 
 from __future__ import annotations
 

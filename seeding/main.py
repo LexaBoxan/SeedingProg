@@ -4,7 +4,7 @@ from seeding.cli import main as cli_main
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Delegate to the CLI entry point."""
+    """Передаёт управление точке входа CLI."""
 
     cli_args = list(argv) if argv is not None else sys.argv[1:]
     if not cli_args:

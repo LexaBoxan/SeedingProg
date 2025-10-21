@@ -1,4 +1,4 @@
-"""Backwards compatible import shims for domain models."""
+"""Совместимый слой-адаптер для импорта доменных моделей."""
 
 from seeding.domain import AllClassImage, ObjectImage, OriginalImage
 

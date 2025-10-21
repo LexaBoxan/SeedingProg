@@ -1,4 +1,4 @@
-"""Application-level services."""
+"""Сервисы прикладного уровня."""
 
 from .pipeline import SeedlingPipeline
 

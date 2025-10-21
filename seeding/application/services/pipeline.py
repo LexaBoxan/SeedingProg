@@ -1,4 +1,4 @@
-"""High level pipeline orchestrating seedling processing steps."""
+"""Высокоуровневый конвейер обработки сеянцев."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ ClassifierFactory = Callable[[Path], object]
 
 @dataclass
 class SeedlingPipeline:
-    """Coordinates detection, classification and reporting for seedlings."""
+    """Координирует детекцию, классификацию и генерацию отчётов по сеянцам."""
 
     detector_weights: Path = DEFAULT_WEIGHTS_PATH
     classifier_weights: Path = DEFAULT_CLASSIFY_WEIGHTS_PATH
@@ -40,7 +40,7 @@ class SeedlingPipeline:
     _classifier: object | None = field(default=None, init=False, repr=False)
 
     def load_source(self, path: str) -> OriginalImage:
-        """Load an image or PDF into :class:`OriginalImage`."""
+        """Загружает изображение или PDF в объект :class:`OriginalImage`."""
 
         original = OriginalImage(file_path=path)
         if path.lower().endswith(".pdf"):
@@ -73,9 +73,19 @@ class SeedlingPipeline:
                     )
         return self._classifier
 
+    def ensure_detector_ready(self) -> object:
+        """Принудительно загружает модель детекции и возвращает её экземпляр."""
+
+        return self._ensure_detector()
+
+    def ensure_classifier_ready(self) -> object:
+        """Принудительно загружает модель классификации и возвращает её экземпляр."""
+
+        return self._ensure_classifier()
+
     # Detection -------------------------------------------------------------------
     def detect_seedlings(self, original: OriginalImage, index: int | None = None) -> None:
-        """Run detection on one or all pages and populate ``class_object_image``."""
+        """Запускает детекцию для одной страницы или всех изображений."""
 
         if not original.images:
             return

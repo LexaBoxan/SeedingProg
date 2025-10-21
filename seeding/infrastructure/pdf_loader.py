@@ -1,4 +1,4 @@
-"""Utilities for loading PDF pages into numpy arrays."""
+"""Функции для загрузки страниц PDF в массивы NumPy."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import numpy as np
 
 
 def load_pdf_pages(path: str, *, scale: float = 4.0) -> List[np.ndarray]:
-    """Load each page of a PDF file as a BGR numpy array."""
+    """Загружает каждую страницу PDF как BGR-массив NumPy."""
 
     doc = fitz.open(path)
     images: List[np.ndarray] = []

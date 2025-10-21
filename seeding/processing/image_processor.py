@@ -1,4 +1,4 @@
-"""High level image processing helpers."""
+"""Высокоуровневые вспомогательные функции обработки изображений."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from seeding.application.vision import kmeans_segmentation
 
 
 class ImageProcessor:
-    """Utility class that groups frequently used image-processing routines."""
+    """Утилитарный класс с часто используемыми процедурами обработки."""
 
     @staticmethod
     def kmeans_segmentation(image: np.ndarray, k: int = 3) -> np.ndarray:
-        """Run colour-based k-means segmentation for a crop."""
+        """Выполняет цветовую сегментацию фрагмента методом k-means."""
 
         return kmeans_segmentation(image, k=k)

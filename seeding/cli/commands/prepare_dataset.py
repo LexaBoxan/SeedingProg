@@ -1,4 +1,4 @@
-"""Placeholder for dataset preparation CLI."""
+"""Заглушка для команды подготовки датасета."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 def run(*, config: str | None = None) -> int:
-    """Notify the user that the command is not implemented yet."""
+    """Сообщает пользователю, что команда пока не реализована."""
 
     logger.warning(
-        "Dataset preparation CLI is not yet integrated. Use legacy scripts from the TestProg directory."
+        "Команда подготовки датасета пока не интегрирована. Используйте старые скрипты из каталога TestProg."
     )
     return 1

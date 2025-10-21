@@ -1,4 +1,4 @@
-"""Shared computer vision utilities used across the project."""
+"""Общие функции компьютерного зрения, используемые в проекте."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ except ImportError:  # pragma: no cover - executed only when OpenCV is missing
 
 
 def iou_xyxy(box_a: np.ndarray, box_b: np.ndarray) -> float:
-    """Compute IoU for boxes in ``[x1, y1, x2, y2]`` format."""
+    """Вычисляет IoU для боксов в формате ``[x1, y1, x2, y2]``."""
 
     ax1, ay1, ax2, ay2 = box_a
     bx1, by1, bx2, by2 = box_b
@@ -29,7 +29,7 @@ def iou_xyxy(box_a: np.ndarray, box_b: np.ndarray) -> float:
 
 
 def simple_nms(boxes, scores, iou_threshold: float = 0.4) -> list[int]:
-    """A straightforward implementation of Non-Maximum Suppression."""
+    """Простая реализация подавления немаксимумов (NMS)."""
 
     if not boxes:
         return []
@@ -53,7 +53,7 @@ def simple_nms(boxes, scores, iou_threshold: float = 0.4) -> list[int]:
 
 
 def rotate_bbox(x1: int, y1: int, x2: int, y2: int, w: int, h: int, k: int) -> tuple[int, int, int, int]:
-    """Rotate a bounding box ``k`` times by 90 degrees counter-clockwise."""
+    """Поворачивает прямоугольник ``k`` раз на 90° против часовой стрелки."""
 
     k = k % 4
     coords = [(x1, y1), (x2, y1), (x1, y2), (x2, y2)]
@@ -72,7 +72,7 @@ def rotate_bbox(x1: int, y1: int, x2: int, y2: int, w: int, h: int, k: int) -> t
 
 
 def clamp_box(x1: float, y1: float, x2: float, y2: float, width: int, height: int) -> tuple[int, int, int, int] | None:
-    """Clamp a bounding box to image boundaries."""
+    """Ограничивает прямоугольник границами изображения."""
 
     x1_i = max(0, min(int(round(x1)), width - 1))
     y1_i = max(0, min(int(round(y1)), height - 1))
@@ -84,7 +84,7 @@ def clamp_box(x1: float, y1: float, x2: float, y2: float, width: int, height: in
 
 
 def kmeans_segmentation(image_bgr: np.ndarray, k: int = 3) -> np.ndarray:
-    """Segment the plant region using colour k-means clustering."""
+    """Выполняет цветовую сегментацию растения методом k-means."""
 
     if image_bgr is None or image_bgr.size == 0:
         raise ValueError("image_bgr must be a non-empty array")

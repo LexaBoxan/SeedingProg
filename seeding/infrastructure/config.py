@@ -1,4 +1,4 @@
-"""Infrastructure configuration helpers."""
+"""Вспомогательные функции инфраструктурной конфигурации."""
 
 from __future__ import annotations
 

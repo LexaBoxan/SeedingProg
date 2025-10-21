@@ -1,4 +1,4 @@
-"""Legacy configuration shim importing from the infrastructure layer."""
+"""Совместимый слой конфигурации, импортирующий значения из инфраструктуры."""
 
 from __future__ import annotations
 

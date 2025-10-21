@@ -1,4 +1,4 @@
-"""Placeholder for training CLI."""
+"""Заглушка для команды обучения."""
 
 from __future__ import annotations
 
@@ -8,9 +8,9 @@ logger = logging.getLogger(__name__)
 
 
 def run(*, config: str | None = None) -> int:
-    """Notify about the missing training command implementation."""
+    """Сообщает об отсутствии реализации команды обучения."""
 
     logger.warning(
-        "Model training CLI is not yet integrated. Use the existing experimental scripts in TestProg."
+        "Команда обучения моделей пока не интегрирована. Используйте существующие экспериментальные скрипты в каталоге TestProg."
     )
     return 1
