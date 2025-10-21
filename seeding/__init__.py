@@ -3,8 +3,9 @@
 __all__ = ["main"]
 
 
-def main() -> None:
+def main() -> int:
     """Точка входа для запуска из командной строки."""
+
     from .main import main as _main
 
-    _main()
+    return _main()

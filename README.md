@@ -72,27 +72,42 @@ YOLOv8 и показывает результат в удобном дереве
 
 ## Основные файлы и функции
 
-- `ui/main_window.py` – содержит класс `ImageEditor` с методами
-  `open_image`, `load_pdf`, `find_seedlings`, `rotate_image`, `create_report` и
-  другими действиями интерфейса.
-- `utils.py` – функция `simple_nms` для подавления перекрывающихся боксов.
-- `models/data_models.py` – dataclass‑структуры `OriginalImage` и
-  `ObjectImage` для хранения результатов.
-- `report.py` – функция `create_pdf_report` формирует отчёт в формате PDF и сохраняет в той же папе.
+- `ui/main_window.py` – содержит класс `ImageEditor`, отвечающий за загрузку
+  источников, запуск пайплайна и отображение результатов.
+- `application/vision.py` – общие функции компьютерного зрения
+  (`simple_nms`, `rotate_bbox`, `kmeans_segmentation`, `clamp_box`).
+- `domain/models.py` – dataclass‑структуры `OriginalImage`, `ObjectImage`,
+  `AllClassImage`.
+- `infrastructure/reporting.py` – функция `create_pdf_report` формирует отчёт в
+  формате PDF и сохраняет его рядом с исходным файлом.
+- `application/services/pipeline.py` – фасад `SeedlingPipeline` для детекции,
+  классификации, обновления кропов и генерации отчётов без зависимости от UI.
 
 ## Запуск приложения
 
 ```bash
-  python -m seeding.main --weights results/exp_yolov8_custom_best11/weights/best.pt
+python -m seeding.main gui --weights results/exp_yolov8_custom_best11/weights/best.pt
+```
+
+CLI также поддерживает:
+
+```bash
+python -m seeding.main report input.jpg --output report.pdf
+python -m seeding.main prepare-dataset  # временно выводит предупреждение
+python -m seeding.main train            # временно выводит предупреждение
 ```
 
 Если `--weights` не указан, используется переменная `YOLO_WEIGHTS_PATH` или
-значение по умолчанию `results/exp_yolov8_custom_best11/weights/best.pt` из файла `config.py`.
+значение по умолчанию из `infrastructure/config.py`.
 
 ## Тесты
 
+```bash
+pytest
+```
 
-Не работают, исправлю в дальнейшем.
+Тесты запускаются без загрузки GUI; проверки, зависящие от OpenCV, пропускаются,
+если библиотека недоступна в окружении.
 
 
 
