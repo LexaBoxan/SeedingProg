@@ -34,7 +34,7 @@ class SeedlingPipeline:
     detector_target_class: str | None = "Seeding"
     detector_factory: DetectorFactory | None = None
     classifier_factory: ClassifierFactory | None = None
-    expected_classifier_classes: Iterable[str] | None = ("flower", "root", "stem")
+    expected_classifier_classes: Iterable[str] | None = ("inflorescence", "root", "stem","objects")
 
     _detector: object | None = field(default=None, init=False, repr=False)
     _classifier: object | None = field(default=None, init=False, repr=False)
